@@ -1,0 +1,31 @@
+# Lab. 8 - projekt z lab. 5 opisany dla uv: zaleznosci tutaj, dokladne wersje w uv.lock
+[project]
+name = "pipeline-ml"
+version = "0.8.0"
+description = "Pipeline ML z lab. 3/5: przygotowanie danych, trening i ewaluacja modelu"
+# ta sama wersja Pythona co w obrazie agenta (python:3.11-slim)
+requires-python = "==3.11.*"
+dependencies = [
+    "joblib==1.6.0",
+    "pandas==3.1.1",
+    "python-dotenv==1.2.4",
+    "scikit-learn==1.9.1",
+]
+
+# narzedzia potrzebne tylko w pipeline'ie CI: etapy Lint i Test
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff",
+]
+
+[tool.uv]
+# to zbior skryptow uruchamianych z src/, a nie pakiet do zainstalowania
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

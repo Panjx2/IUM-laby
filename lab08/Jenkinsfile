@@ -1,0 +1,78 @@
+// Lab. 8 - pipeline jako kod dla projektu ML z lab. 5 (katalog lab08/ repozytorium)
+pipeline {
+    // Zadanie 1 - wszystkie etapy dzialaja w kontenerze z obrazu agenta: obraz bazowy
+    // z lab. 4/5 (python:3.11-slim) z gitem i uv, zbudowany z lab08/docker/agent/Dockerfile
+    agent {
+        docker { image 'pipeline-ml-ci:1.0' }
+    }
+
+    options {
+        // kod pobiera jawny etap Checkout, bez dodatkowego domyslnego pobrania przed etapami
+        skipDefaultCheckout()
+    }
+
+    // konfiguracja pipeline'u ML - te same zmienne co w .env.train z lab. 5
+    environment {
+        DATA_PATH = 'data/wine.csv'
+        TEST_SIZE = '0.2'
+        RANDOM_SEED = '42'
+        MODEL_PATH = 'models/model.pkl'
+        MODEL_C = '1.0'
+        MODEL_MAX_ITER = '1000'
+        RESULTS_PATH = 'models/wyniki.txt'
+    }
+
+    stages {
+        // Zadanie 1 - pobranie tej wersji repozytorium, z ktorej pochodzi ten Jenkinsfile
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        // Zadanie 2 - zaleznosci z uv.lock trafiaja do srodowiska .venv w katalogu projektu;
+        // --locked przerywa etap, gdy uv.lock nie zgadza sie z pyproject.toml
+        stage('Build') {
+            steps {
+                dir('lab08') {
+                    sh 'uv sync --locked'
+                }
+            }
+        }
+
+        // Zadanie 3 - formatowanie i styl: etap najszybszy, wiec przed testami (fail fast)
+        stage('Lint') {
+            steps {
+                dir('lab08') {
+                    sh 'uv run ruff format --check .'
+                    sh 'uv run ruff check .'
+                }
+            }
+        }
+
+        // Zadanie 3 - testy jednostkowe w tym samym srodowisku, ktore przygotowal etap Build
+        stage('Test') {
+            steps {
+                dir('lab08') {
+                    sh 'uv run pytest'
+                }
+            }
+        }
+
+        // trening (data_prep -> train -> evaluate) tylko na kodzie, ktory przeszedl Lint i Test
+        stage('Train') {
+            steps {
+                dir('lab08') {
+                    sh 'uv run python src/pipeline.py'
+                }
+            }
+        }
+    }
+
+    // Zadanie 6 - model i metryki jako artefakty przebiegu, tylko gdy wszystkie etapy sie udaly
+    post {
+        success {
+            archiveArtifacts artifacts: 'lab08/models/model.pkl, lab08/models/wyniki.txt'
+        }
+    }
+}
