@@ -14,6 +14,7 @@ Laboratoria z przedmiotu Inżynieria uczenia maszynowego.
 | `.github/workflows/ci.yml` | lab. 6: ciągła integracja w GitHub Actions dla projektu z `lab05/` |
 | `lab07/` | Jenkins w kontenerze Dockera: uruchomienie z wolumenem, pluginy, pierwszy job |
 | `lab08/` | Jenkinsfile: pipeline jako kod w Jenkinsie – Checkout, Build (uv), Lint (Ruff), Test, archiwizacja modelu |
+| `lab09/` | pełny potok ML w Jenkinsie: Data prep, Train, Evaluate z progiem jakości, artefakty, parametr builda |
 
 ## CI
 

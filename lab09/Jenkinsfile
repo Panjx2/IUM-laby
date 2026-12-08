@@ -1,0 +1,104 @@
+// Lab. 9 - pelny potok ML dla projektu z lab. 5 (katalog lab09/ repozytorium)
+pipeline {
+    // etapy dzialaja w kontenerze z obrazu agenta z lab. 8 (python:3.11-slim z gitem i uv)
+    agent {
+        docker { image 'pipeline-ml-ci:1.0' }
+    }
+
+    options {
+        // kod pobiera jawny etap Checkout, bez dodatkowego domyslnego pobrania przed etapami
+        skipDefaultCheckout()
+    }
+
+    // Zadanie 4 - parametr podawany przy starcie builda (Build with Parameters)
+    parameters {
+        string(
+            name: 'MODEL_C',
+            defaultValue: '1.0',
+            description: 'Odwrotnosc sily regularyzacji regresji logistycznej (liczba dodatnia)'
+        )
+    }
+
+    // konfiguracja potoku; MODEL_C z parametru builda trafia do etapu Train jako zmienna
+    // srodowiskowa, a nie przez wklejenie tekstu parametru do polecenia powloki
+    environment {
+        DATA_PATH = 'data/wine.csv'
+        TRAIN_PATH = 'data/train.csv'
+        TEST_PATH = 'data/test.csv'
+        TEST_SIZE = '0.2'
+        RANDOM_SEED = '42'
+        MODEL_PATH = 'models/model.pkl'
+        MODEL_MAX_ITER = '1000'
+        METRICS_PATH = 'models/metrics.json'
+        MODEL_C = "${params.MODEL_C}"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        // zaleznosci z uv.lock w srodowisku .venv (lab. 8)
+        stage('Build') {
+            steps {
+                dir('lab09') {
+                    sh 'uv sync --locked'
+                }
+            }
+        }
+
+        stage('Lint') {
+            steps {
+                dir('lab09') {
+                    sh 'uv run ruff format --check .'
+                    sh 'uv run ruff check .'
+                }
+            }
+        }
+
+        stage('Test') {
+            steps {
+                dir('lab09') {
+                    sh 'uv run pytest'
+                }
+            }
+        }
+
+        // Zadanie 1 - dane: pobranie, kontrola brakow i podzial na zbior treningowy i testowy
+        stage('Data prep') {
+            steps {
+                dir('lab09') {
+                    sh 'uv run python src/data_prep.py'
+                }
+            }
+        }
+
+        // Zadanie 1 i 4 - trening na zbiorze treningowym z parametrem builda
+        stage('Train') {
+            steps {
+                dir('lab09') {
+                    sh 'uv run python src/train.py --c "$MODEL_C"'
+                }
+            }
+        }
+
+        // Zadanie 2 - metryki na zbiorze testowym; accuracy ponizej progu konczy etap bledem.
+        // Prog 0.8 jak w instrukcji; dla tych danych lepszy bylby 0.9 (uzasadnienie w sprawozdaniu)
+        stage('Evaluate') {
+            steps {
+                dir('lab09') {
+                    sh 'uv run python src/evaluate.py --min-accuracy 0.8'
+                }
+            }
+        }
+    }
+
+    // Zadanie 3 - model razem z metrykami, tylko gdy przeszly wszystkie etapy, takze prog jakosci
+    post {
+        success {
+            archiveArtifacts artifacts: 'lab09/models/model.pkl, lab09/models/metrics.json'
+        }
+    }
+}
